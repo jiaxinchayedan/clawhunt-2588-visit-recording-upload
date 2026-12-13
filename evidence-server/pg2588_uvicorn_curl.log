@@ -1,0 +1,49 @@
+== env (SAI_*) ==
+SAI_IAM_SUPERVISOR_MAP={"user-uploader":["user-supervisor"]}
+SAI_DATABASE_URL=postgresql+psycopg://postgres:***@127.0.0.1:55432/clawhunt_2588
+SAI_PRESIGN_SECRET=pg2588-evidence-secret
+SAI_STORAGE_LOCAL_ROOT=/root/clawhunt-delivery/2588/var/storage
+== 准备测试音频 /tmp/pg2588_sample.wav ==
+exit_make_wav=0
+== 启动 uvicorn 127.0.0.1:8101 ==
+uvicorn_pid=2666925
+== curl GET /healthz ==
+{"status":"ok"}
+http_status=200
+exit_curl_healthz=0
+== curl POST /api/sai/visits/visit-pg2588/recordings (单分片 wav, 业务接口) ==
+{"upload_id":"3003f867c85249668339f597f48ecdd8","recording_id":"864c43e1-c35d-47ee-a557-35620d2756bb","status":"uploaded","object_key":"org-pg2588/site-pg2588/visit-pg2588/12c6c969-65a1-4f22-90c6-c83fb7aab837","size_bytes":80,"sha256":"7133ded1567e5bde81f665bf1a7f5642fa357e3e042bcc00899e3ccbfa9f3314","format":"wav","duration_sec":120,"completed":true}
+http_status=202
+exit_curl_upload=0
+recording_id=864c43e1-c35d-47ee-a557-35620d2756bb
+== curl GET /api/sai/recordings/$RECID/download-url (上传人, 业务接口) ==
+{"recording_id":"864c43e1-c35d-47ee-a557-35620d2756bb","url":"/api/sai/recordings/864c43e1-c35d-47ee-a557-35620d2756bb/download?token=eyJlIjoxNzk3MTQyNjk1LCJrIjoib3JnLXBnMjU4OC9zaXRlLXBnMjU4OC92aXNpdC1wZzI1ODgvMTJjNmM5NjktNjVhMS00ZjIyLTkwYzYtYzgzZmI3YWFiODM3IiwiciI6Ijg2NGM0M2UxLWMzNWQtNDdlZS1hNTU3LTM1NjIwZDI3NTZiYiIsInUiOiJ1c2VyLXVwbG9hZGVyIn0.hD2jr0iWv1I90KRTOjwA_jlgVcstqqR3yz-yfduj_50","expires_at":"2026-12-13T06:18:15.002384+00:00","expires_in":600}
+http_status=200
+exit_curl_download_url=0
+== curl GET download-url (跨 org 陌生人, 期望 403) ==
+{"detail":"无权下载该录音"}
+http_status=403
+exit_curl_forbidden=0
+== PG16 落库核对（psql sai_recording）==
+                  id                  |   org_id   |   site_id   |   visit_id   | format | size_bytes |  status  |  uploader_id  |  supervisor_id  
+--------------------------------------+------------+-------------+--------------+--------+------------+----------+---------------+-----------------
+ 864c43e1-c35d-47ee-a557-35620d2756bb | org-pg2588 | site-pg2588 | visit-pg2588 | wav    |         80 | uploaded | user-uploader | user-supervisor
+(1 row)
+
+exit_psql_check=0
+== uvicorn 启动输出（前 40 行）==
+INFO:     Started server process [2666925]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8101 (Press CTRL+C to quit)
+INFO:     127.0.0.1:40768 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40770 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40782 - "POST /api/sai/visits/visit-pg2588/recordings HTTP/1.1" 202 Accepted
+INFO:     127.0.0.1:40790 - "GET /api/sai/recordings/864c43e1-c35d-47ee-a557-35620d2756bb/download-url HTTP/1.1" 200 OK
+INFO:     127.0.0.1:40794 - "GET /api/sai/recordings/864c43e1-c35d-47ee-a557-35620d2756bb/download-url HTTP/1.1" 403 Forbidden
+== 按 PID 结束 uvicorn ==
+exit_kill=0
+uvicorn_still_alive=no
+healthz_after_kill_http_status=000
+exit_curl_after_kill=7
+SCRIPT_DONE

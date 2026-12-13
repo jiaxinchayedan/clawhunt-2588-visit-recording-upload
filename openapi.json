@@ -1,0 +1,497 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SAI 拜访录音",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/sai/visits/{visit_id}/recordings": {
+      "post": {
+        "tags": [
+          "sai-recordings"
+        ],
+        "summary": "Upload Chunk",
+        "description": "分片上传（每片 ≤ 5 MB，可断点续传）。全部分片到齐后合并入库，返回 202。",
+        "operationId": "upload_chunk_api_sai_visits__visit_id__recordings_post",
+        "parameters": [
+          {
+            "name": "visit_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Visit Id"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_chunk_api_sai_visits__visit_id__recordings_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "分片已接收，尚未到齐",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "202": {
+            "description": "全部分片到齐、对象已入库"
+          },
+          "403": {
+            "description": "上传会话不属于当前调用方"
+          },
+          "413": {
+            "description": "分片或整文件超过上限"
+          },
+          "415": {
+            "description": "文件头不是 m4a/mp3/wav/aac"
+          },
+          "422": {
+            "description": "时长越界或缺少 duration_sec"
+          }
+        }
+      }
+    },
+    "/api/sai/visits/{visit_id}/recordings/uploads/{upload_id}": {
+      "get": {
+        "tags": [
+          "sai-recordings"
+        ],
+        "summary": "Upload Status",
+        "description": "断点续传查询：返回已收到的分片下标。",
+        "operationId": "upload_status_api_sai_visits__visit_id__recordings_uploads__upload_id__get",
+        "parameters": [
+          {
+            "name": "visit_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Visit Id"
+            }
+          },
+          {
+            "name": "upload_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Upload Id"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sai/recordings/{recording_id}/transcribing": {
+      "post": {
+        "tags": [
+          "sai-recordings"
+        ],
+        "summary": "Mark Transcribing",
+        "description": "把录音交给转写（转写服务本身属于 S5-SAI-025，本单只推进状态）。",
+        "operationId": "mark_transcribing_api_sai_recordings__recording_id__transcribing_post",
+        "parameters": [
+          {
+            "name": "recording_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Recording Id"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sai/recordings/{recording_id}/transcribed": {
+      "post": {
+        "tags": [
+          "sai-recordings"
+        ],
+        "summary": "Mark Transcribed",
+        "description": "转写完成回调（转写属于其他工单，此处为生命周期钩子）。\n\n转写完成后开始计算保留期：retention_until = now + SAI_RECORDING_RETENTION_DAYS。",
+        "operationId": "mark_transcribed_api_sai_recordings__recording_id__transcribed_post",
+        "parameters": [
+          {
+            "name": "recording_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Recording Id"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sai/recordings/{recording_id}/download-url": {
+      "get": {
+        "tags": [
+          "sai-recordings"
+        ],
+        "summary": "Create Download Url",
+        "description": "发放 10 分钟有效的预签名下载链接；仅上传人、其主管与审计角色。\n\n无权访问时返回 403，且**不生成任何预签名 URL**。",
+        "operationId": "create_download_url_api_sai_recordings__recording_id__download_url_get",
+        "parameters": [
+          {
+            "name": "recording_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Recording Id"
+            }
+          },
+          {
+            "name": "x-user-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "10 分钟有效的预签名下载链接",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "403": {
+            "description": "非上传人/主管/审计，不生成 URL"
+          },
+          "409": {
+            "description": "当前状态不可下载"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sai/recordings/{recording_id}/download": {
+      "get": {
+        "tags": [
+          "sai-recordings"
+        ],
+        "summary": "Download",
+        "description": "校验预签名（HMAC + 过期时间）后回传对象内容。",
+        "operationId": "download_api_sai_recordings__recording_id__download_get",
+        "parameters": [
+          {
+            "name": "recording_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Recording Id"
+            }
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "summary": "Healthz",
+        "operationId": "healthz_healthz_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Healthz Healthz Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Body_upload_chunk_api_sai_visits__visit_id__recordings_post": {
+        "properties": {
+          "chunk": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Chunk"
+          },
+          "chunk_index": {
+            "type": "integer",
+            "title": "Chunk Index"
+          },
+          "total_chunks": {
+            "type": "integer",
+            "title": "Total Chunks"
+          },
+          "upload_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upload Id"
+          },
+          "duration_sec": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Sec"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chunk",
+          "chunk_index",
+          "total_chunks"
+        ],
+        "title": "Body_upload_chunk_api_sai_visits__visit_id__recordings_post"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

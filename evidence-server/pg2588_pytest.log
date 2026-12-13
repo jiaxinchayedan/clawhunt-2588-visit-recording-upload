@@ -1,0 +1,15 @@
+== 命令: /root/clawhunt-delivery/venv/bin/pytest -q ==
+== 说明: 测试夹具 tests/conftest.py 按设计使用 SQLite 内存库 (database_url="sqlite://")，与 SAI_DATABASE_URL 无关；本段通过不代表在 PostgreSQL 16 上跑过 ==
+..................................                                       [100%]
+=============================== warnings summary ===============================
+../venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /root/clawhunt-delivery/venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+34 passed, 1 warning in 0.46s
+pytest_exit=0
+== 佐证: 夹具中的数据库地址 ==
+70:        database_url="sqlite://",
+89:        "sqlite://",
+exit_grep=0

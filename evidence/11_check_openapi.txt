@@ -1,0 +1,10 @@
+== 11_check_openapi ==
+openapi.json 已导出：C:\minicode\clawhunt\deliveries\2026-12-13-p2588-visit-recording-upload\repo\openapi.json
+PASS  存在上传路径 /api/sai/visits/{visit_id}/recordings
+PASS  上传路径为 POST
+PASS  上传响应码声明: ['200', '202', '403', '413', '415', '422']
+PASS  存在预签名路径 /api/sai/recordings/{recording_id}/download-url
+PASS  预签名路径声明 403
+PASS  存在 transcribing 状态推进路径
+PASS  存在 /healthz
+RESULT 11_check_openapi: PASS

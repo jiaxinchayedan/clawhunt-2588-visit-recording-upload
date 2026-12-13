@@ -1,0 +1,18 @@
+== 10_check_cleanup_failure ==
+--- 子进程 stderr ---
+2026-12-13 10:20:55,773 INFO sai.cleanup 录音已按保留期删除 recording_id=99f1e5a1-22e2-408a-8061-45e1df54c1c2 object_key=org-demo/site-demo/visit-demo/due-0
+2026-12-13 10:20:55,773 ERROR sai.cleanup ALERT 录音保留期清理失败 recording_id=e6dfec2b-a879-44a4-9409-14da15764fd2 object_key=org-demo/site-demo/visit-demo/due-1 error=ClientError('An error occurred (AccessDenied) when calling DeleteObject: injected delete failure')
+2026-12-13 10:20:55,792 INFO sai.cleanup 录音已按保留期删除 recording_id=b9ea258e-b475-41fe-a2c6-d52d7b9b2558 object_key=org-demo/site-demo/visit-demo/due-2
+2026-12-13 10:20:55,793 INFO sai.cleanup 清理完成 scanned=3 deleted=2 already_gone=0 failed=1
+PASS  进程退出码 = 1（期望 1）
+PASS  日志含 ERROR 级别
+PASS  ERROR 日志提及失败的 object_key=org-demo/site-demo/visit-demo/due-1
+PASS  第 1 条 status=deleted（期望 deleted）
+PASS  第 2 条 status=transcribed（保持原状态）
+PASS  第 3 条 status=deleted（失败不中断）
+PASS  cleanup_log 行数 = 3（期望 3）
+PASS  第 2 条 result=failed
+PASS  第 2 条 error 非空: ClientError('An error occurred (AccessDenied) when calling DeleteObject: injected delete failure')
+PASS  失败记录 deleted_at 为空
+PASS  第 1、3 条 result=ok
+RESULT 10_check_cleanup_failure: PASS

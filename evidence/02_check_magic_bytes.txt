@@ -1,0 +1,12 @@
+== 02_check_magic_bytes ==
+HEADER_BYTES=12
+PASS  RIFF....WAVE: 判定=wav 期望=wav
+PASS  ID3 标签: 判定=mp3 期望=mp3
+PASS  MPEG 帧同步字: 判定=mp3 期望=mp3
+PASS  ADTS 同步字: 判定=aac 期望=aac
+PASS  偏移 4 的 ftyp: 判定=m4a 期望=m4a
+PASS  txt 内容无法识别为音频
+PASS  不足 12 字节无法识别
+PASS  txt 改名 mp3 被拒绝: 文件头前 12 字节无法识别为 m4a/mp3/wav/aac（文件名 fake.mp3）
+PASS  扩展名不参与判定（wav 头 + .txt 仍通过）
+RESULT 02_check_magic_bytes: PASS

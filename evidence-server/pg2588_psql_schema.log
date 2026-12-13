@@ -1,0 +1,111 @@
+== psql version ==
+                                                       version                                                        
+----------------------------------------------------------------------------------------------------------------------
+ PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+(1 row)
+
+exit_version=0
+== \dt ==
+               List of relations
+ Schema |        Name        | Type  |  Owner   
+--------+--------------------+-------+----------
+ public | alembic_version    | table | postgres
+ public | cleanup_log        | table | postgres
+ public | sai_recording      | table | postgres
+ public | sai_recording_part | table | postgres
+(4 rows)
+
+exit_dt=0
+== \d sai_recording ==
+                                     Table "public.sai_recording"
+     Column      |           Type           | Collation | Nullable |              Default              
+-----------------+--------------------------+-----------+----------+-----------------------------------
+ id              | uuid                     |           | not null | 
+ org_id          | character varying(64)    |           | not null | 
+ site_id         | character varying(64)    |           | not null | 
+ visit_id        | character varying(64)    |           | not null | 
+ object_key      | character varying(255)   |           | not null | 
+ duration_sec    | integer                  |           | not null | 0
+ size_bytes      | bigint                   |           | not null | '0'::bigint
+ format          | character varying(8)     |           | not null | 
+ sha256          | character varying(64)    |           |          | 
+ status          | sai_recording_status     |           | not null | 'uploading'::sai_recording_status
+ retention_until | timestamp with time zone |           |          | 
+ created_at      | timestamp with time zone |           | not null | 
+ created_by      | character varying(64)    |           | not null | 
+ updated_at      | timestamp with time zone |           | not null | 
+ deleted_at      | timestamp with time zone |           |          | 
+ uploader_id     | character varying(64)    |           | not null | 
+ supervisor_id   | character varying(64)    |           |          | 
+Indexes:
+    "sai_recording_pkey" PRIMARY KEY, btree (id)
+    "ix_sai_recording_org_site_visit" btree (org_id, site_id, visit_id)
+    "ix_sai_recording_status_retention" btree (status, retention_until)
+    "ix_sai_recording_uploader" btree (uploader_id)
+    "uq_sai_recording_object_key" UNIQUE CONSTRAINT, btree (object_key)
+
+exit_d_recording=0
+== \d sai_recording_part ==
+                    Table "public.sai_recording_part"
+    Column    |           Type           | Collation | Nullable | Default 
+--------------+--------------------------+-----------+----------+---------
+ id           | uuid                     |           | not null | 
+ org_id       | character varying(64)    |           | not null | 
+ site_id      | character varying(64)    |           | not null | 
+ created_at   | timestamp with time zone |           | not null | 
+ created_by   | character varying(64)    |           | not null | 
+ updated_at   | timestamp with time zone |           | not null | 
+ deleted_at   | timestamp with time zone |           |          | 
+ upload_id    | character varying(64)    |           | not null | 
+ part_no      | integer                  |           | not null | 
+ recording_id | uuid                     |           | not null | 
+ object_key   | character varying(255)   |           | not null | 
+ size_bytes   | bigint                   |           | not null | 
+ sha256       | character varying(64)    |           | not null | 
+Indexes:
+    "sai_recording_part_pkey" PRIMARY KEY, btree (id)
+    "ix_sai_recording_part_recording" btree (recording_id)
+    "uq_sai_recording_part_upload_part" UNIQUE CONSTRAINT, btree (upload_id, part_no)
+
+exit_d_part=0
+== \d cleanup_log ==
+                        Table "public.cleanup_log"
+    Column    |           Type           | Collation | Nullable | Default 
+--------------+--------------------------+-----------+----------+---------
+ id           | uuid                     |           | not null | 
+ org_id       | character varying(64)    |           | not null | 
+ site_id      | character varying(64)    |           | not null | 
+ created_at   | timestamp with time zone |           | not null | 
+ created_by   | character varying(64)    |           | not null | 
+ updated_at   | timestamp with time zone |           | not null | 
+ deleted_at   | timestamp with time zone |           |          | 
+ recording_id | uuid                     |           | not null | 
+ object_key   | character varying(255)   |           | not null | 
+ result       | character varying(16)    |           | not null | 
+ error        | text                     |           |          | 
+Indexes:
+    "cleanup_log_pkey" PRIMARY KEY, btree (id)
+    "ix_cleanup_log_recording" btree (recording_id)
+    "ix_cleanup_log_result" btree (result)
+
+exit_d_cleanup=0
+== \dT sai_recording_status ==
+                                                   List of data types
+ Schema |         Name         |    Internal name     | Size |   Elements   |  Owner   | Access privileges | Description 
+--------+----------------------+----------------------+------+--------------+----------+-------------------+-------------
+ public | sai_recording_status | sai_recording_status | 4    | uploading   +| postgres |                   | 
+        |                      |                      |      | uploaded    +|          |                   | 
+        |                      |                      |      | transcribing+|          |                   | 
+        |                      |                      |      | transcribed +|          |                   | 
+        |                      |                      |      | deleted     +|          |                   | 
+        |                      |                      |      | failed       |          |                   | 
+(1 row)
+
+exit_dT=0
+== alembic_version ==
+     version_num      
+----------------------
+ 0002_contract_fields
+(1 row)
+
+exit_av=0

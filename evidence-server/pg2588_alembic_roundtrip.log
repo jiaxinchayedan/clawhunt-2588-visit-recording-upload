@@ -1,0 +1,42 @@
+== env ==
+SAI_DATABASE_URL=postgresql+psycopg://postgres:***@127.0.0.1:55432/clawhunt_2588
+== alembic upgrade head (1) ==
+exit_upgrade_1=0
+== alembic downgrade -1 ==
+exit_downgrade=0
+== alembic upgrade head (2) ==
+exit_upgrade_2=0
+== alembic current ==
+0002_contract_fields (head)
+exit_current=0
+== alembic history ==
+0001_sai_recording -> 0002_contract_fields (head), 补齐合同字段：uploader_id / supervisor_id、六态、sai_recording_part、cleanup_log
+<base> -> 0001_sai_recording, 创建 sai_recording 表
+exit_history=0
+
+== 追加：开启 INFO 日志重跑同一往返（alembic.ini 默认日志级别为 WARN，故上一段无 Running 行）==
+INFO [alembic.runtime.plugins] setup plugin alembic.autogenerate.schemas
+INFO [alembic.runtime.plugins] setup plugin alembic.autogenerate.tables
+INFO [alembic.runtime.plugins] setup plugin alembic.autogenerate.types
+INFO [alembic.runtime.plugins] setup plugin alembic.autogenerate.constraints
+INFO [alembic.runtime.plugins] setup plugin alembic.autogenerate.defaults
+INFO [alembic.runtime.plugins] setup plugin alembic.autogenerate.comments
+INFO [alembic.runtime.plugins] setup plugin alembic.ext.checkconstraint_byname
+== upgrade_head_verbose ==
+INFO [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO [alembic.runtime.migration] Will assume transactional DDL.
+exit_upgrade_head_verbose=0
+== downgrade_-1_verbose ==
+INFO [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO [alembic.runtime.migration] Will assume transactional DDL.
+INFO [alembic.runtime.migration] Running downgrade 0002_contract_fields -> 0001_sai_recording, 补齐合同字段：uploader_id / supervisor_id、六态、sai_recording_part、cleanup_log
+exit_downgrade_-1_verbose=0
+== upgrade_head_verbose_2 ==
+INFO [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO [alembic.runtime.migration] Will assume transactional DDL.
+INFO [alembic.runtime.migration] Running upgrade 0001_sai_recording -> 0002_contract_fields, 补齐合同字段：uploader_id / supervisor_id、六态、sai_recording_part、cleanup_log
+exit_upgrade_head_verbose_2=0
+exit_verbose_roundtrip=0
+== 结束后 alembic current ==
+0002_contract_fields (head)
+exit_current_after=0

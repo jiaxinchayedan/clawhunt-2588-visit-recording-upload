@@ -1,0 +1,9 @@
+== 05_check_chunk_resume ==
+PASS  首片 HTTP 200（未到齐）
+PASS  已收分片=[0]
+PASS  重发第 0 片被识别为重传（chunk_written=false）
+PASS  末片 HTTP 202
+PASS  合并后 sha256 正确
+PASS  分片登记行数=3（期望 3，无重复登记）
+PASS  存在唯一索引: ['sqlite_autoindex_sai_recording_part_2', 'sqlite_autoindex_sai_recording_part_1']
+RESULT 05_check_chunk_resume: PASS

@@ -1,0 +1,8 @@
+== 07_check_presign_forbidden ==
+第四人 HTTP 403 body={"detail":"无权下载该录音"}
+PASS  第四人返回 403
+PASS  响应不含任何预签名字段
+PASS  user-uploader 返回 200（允许下载）
+PASS  user-supervisor 返回 200（允许下载）
+PASS  user-auditor 返回 200（允许下载）
+RESULT 07_check_presign_forbidden: PASS

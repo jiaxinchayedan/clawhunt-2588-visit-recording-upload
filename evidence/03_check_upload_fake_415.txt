@@ -1,0 +1,5 @@
+== 03_check_upload_fake_415 ==
+HTTP 415 body={"detail":"文件头前 12 字节无法识别为 m4a/mp3/wav/aac（文件名 fake.mp3）"}
+PASS  伪装文件返回 415
+PASS  该拜访录音记录数 = 0（期望 0）
+RESULT 03_check_upload_fake_415: PASS
