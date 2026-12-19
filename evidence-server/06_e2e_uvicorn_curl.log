@@ -1,0 +1,82 @@
+== 环境 ==
+SAI_DATABASE_URL=postgresql+psycopg://postgres:***@127.0.0.1:55432/clawhunt_2588_fix
+SAI_STORAGE_ENDPOINT=http://127.0.0.1:59000 SAI_STORAGE_BUCKET=e2e-bucket SAI_STORAGE_SSE=AES256
+SAI_PRESIGN_SECRET=***（来自环境变量）
+create_bucket e2e-bucket: BucketAlreadyOwnedByYou
+create_bucket e2e-plain: BucketAlreadyOwnedByYou
+== 桶 e2e-bucket / e2e-plain 就绪 ==
+== 1) 健康检查 ==
+$ curl -sS -w 
+%{http_code} http://127.0.0.1:58123/healthz
+HTTP 200  {"status":"ok"}
+== 2) 分片上传（3 片，首片重发一次）==
+$ curl -sS -w 
+%{http_code} -F chunk=@/tmp/e2e_part0.bin -F chunk_index=0 -F total_chunks=3 -F duration_sec=120 -H X-User-Id: user-uploader -H X-Org-Id: org-demo -H X-Site-Id: site-demo http://127.0.0.1:58123/api/sai/visits/visit-e2e/recordings
+HTTP 200  {"upload_id":"7ac97f0d973e4f1c8c92f11d0c590a2e","recording_id":"6381f84b-687d-4b9a-b821-1e23f8ba4384","status":"uploading","received_chunks":[0],"total_chunks":3,"chunk_written":true,"completed":false}
+$ curl -sS -w 
+%{http_code} -F chunk=@/tmp/e2e_part0.bin -F chunk_index=0 -F total_chunks=3 -F duration_sec=120 -F upload_id=7ac97f0d973e4f1c8c92f11d0c590a2e -H X-User-Id: user-uploader -H X-Org-Id: org-demo -H X-Site-Id: site-demo http://127.0.0.1:58123/api/sai/visits/visit-e2e/recordings
+HTTP 200  {"upload_id":"7ac97f0d973e4f1c8c92f11d0c590a2e","recording_id":"6381f84b-687d-4b9a-b821-1e23f8ba4384","status":"uploading","received_chunks":[0],"total_chunks":3,"chunk_written":false,"completed":false}
+$ curl -sS -w 
+%{http_code} -F chunk=@/tmp/e2e_part1.bin -F chunk_index=1 -F total_chunks=3 -F duration_sec=120 -F upload_id=7ac97f0d973e4f1c8c92f11d0c590a2e -H X-User-Id: user-uploader -H X-Org-Id: org-demo -H X-Site-Id: site-demo http://127.0.0.1:58123/api/sai/visits/visit-e2e/recordings
+HTTP 200  {"upload_id":"7ac97f0d973e4f1c8c92f11d0c590a2e","recording_id":"6381f84b-687d-4b9a-b821-1e23f8ba4384","status":"uploading","received_chunks":[0,1],"total_chunks":3,"chunk_written":true,"completed":false}
+$ curl -sS -w 
+%{http_code} -F chunk=@/tmp/e2e_part2.bin -F chunk_index=2 -F total_chunks=3 -F duration_sec=120 -F upload_id=7ac97f0d973e4f1c8c92f11d0c590a2e -H X-User-Id: user-uploader -H X-Org-Id: org-demo -H X-Site-Id: site-demo http://127.0.0.1:58123/api/sai/visits/visit-e2e/recordings
+HTTP 202  {"upload_id":"7ac97f0d973e4f1c8c92f11d0c590a2e","recording_id":"6381f84b-687d-4b9a-b821-1e23f8ba4384","status":"uploaded","object_key":"org-demo/site-demo/visit-e2e/71601bd6-fe84-4105-8426-752a7cd5fd57","size_bytes":1296,"sha256":"7354dc9edca644d1c907dc4384a1afb75d838731fe23f19a5b2f29b4f0e64bcd","format":"wav","duration_sec":120,"completed":true}
+object_key=org-demo/site-demo/visit-e2e/71601bd6-fe84-4105-8426-752a7cd5fd57 sha256=7354dc9edca644d1c907dc4384a1afb75d838731fe23f19a5b2f29b4f0e64bcd size=1296
+== 3) 存储服务上的对象：服务端加密 ==
+ServerSideEncryption=AES256 ContentLength=1296
+== 4) 落盘数据里搜明文标记（加密对象）==
+命中文件数 = 0（期望 0）
+== 5) 对照：同样的内容不做加密写入另一个桶 ==
+命中文件数 = 1（对照组，期望 >= 1，说明该方法能搜到明文）
+== 6) 预签名下载链接（上传人 / 主管 / 审计 / 第四人）==
+$ curl -sS -w 
+%{http_code} -H X-User-Id: user-uploader -H X-Org-Id: org-demo -H X-Site-Id: site-demo http://127.0.0.1:58123/api/sai/recordings/6381f84b-687d-4b9a-b821-1e23f8ba4384/download-url
+HTTP 200  {"recording_id":"6381f84b-687d-4b9a-b821-1e23f8ba4384","url":"http://127.0.0.1:59000/e2e-bucket/org-demo/site-demo/visit-e2e/71601bd6-fe84-4105-8426-752a7cd5fd57?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=***&X-Amz-Date=20261219T092659Z&X-Amz-Expires=600&X-Amz-SignedHeaders=host&X-Amz-Signature=***
+issued_by=storage expires_in=600 expires_at=2026-12-19T09:36:59.696849+00:00
+url=http://127.0.0.1:59000/e2e-bucket/org-demo/site-demo/visit-e2e/71601bd6-fe84-4105-8426-752a7cd5fd57?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=***&X-Amz-Date=20261219T092659Z&X-Amz-Expires=600&X-Amz-SignedHeaders=host&X-Amz-Signature=***
+$ curl -sS -w 
+%{http_code} -H X-User-Id: user-supervisor -H X-Org-Id: org-demo -H X-Site-Id: site-demo http://127.0.0.1:58123/api/sai/recordings/6381f84b-687d-4b9a-b821-1e23f8ba4384/download-url
+HTTP 200  {"recording_id":"6381f84b-687d-4b9a-b821-1e23f8ba4384","url":"http://127.0.0.1:59000/e2e-bucket/org-demo/site-demo/visit-e2e/71601bd6-fe84-4105-8426-752a7cd5fd57?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=***&X-Amz-Date=20261219T092659Z&X-Amz-Expires=600&X-Amz-SignedHeaders=host&X-Amz-Signature=***
+$ curl -sS -w 
+%{http_code} -H X-User-Id: user-auditor -H X-Org-Id: org-demo -H X-Site-Id: site-demo -H X-User-Roles: auditor http://127.0.0.1:58123/api/sai/recordings/6381f84b-687d-4b9a-b821-1e23f8ba4384/download-url
+HTTP 200  {"recording_id":"6381f84b-687d-4b9a-b821-1e23f8ba4384","url":"http://127.0.0.1:59000/e2e-bucket/org-demo/site-demo/visit-e2e/71601bd6-fe84-4105-8426-752a7cd5fd57?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=***&X-Amz-Date=20261219T092659Z&X-Amz-Expires=600&X-Amz-SignedHeaders=host&X-Amz-Signature=***
+$ curl -sS -w 
+%{http_code} -H X-User-Id: user-stranger -H X-Org-Id: org-demo -H X-Site-Id: site-demo http://127.0.0.1:58123/api/sai/recordings/6381f84b-687d-4b9a-b821-1e23f8ba4384/download-url
+HTTP 403  {"detail":"无权下载该录音"}
+== 7) 凭预签名链接下载（直连存储服务）==
+HTTP 200
+下载字节数=1296 与上传内容一致=True
+== 8) 篡改签名 / 不带签名 ==
+$ curl -sS -w 
+%{http_code} http://127.0.0.1:59000/e2e-bucket/org-demo/site-demo/visit-e2e/71601bd6-fe84-4105-8426-752a7cd5fd57?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=***&X-Amz-Date=20261219T092659Z&X-Amz-Expires=600&X-Amz-SignedHeaders=host&X-Amz-Signature=***
+HTTP 403  <?xml version="1.0" encoding="UTF-8"?>
+<Error><Code>SignatureDoesNotMatch</Code><Message>The request signature we calculated does not match the signature you provided. Check your key and signing method.</Message><Key>org-demo/site-demo/visit-e2e/71601bd6-fe84-4105-8426-752a7cd5fd57</Key><BucketName>e2e-bucket</BucketName><Resource>/e2e-bucket/org-demo/site-demo/visit-e2e/71601bd6-fe84-4105-8426-752a7cd5fd57</Resource><RequestId>18F29D8A90410EC8</RequestId><HostId>dd9025bab4ad464b049177c95eb6ebf3
+$ curl -sS -w 
+%{http_code} http://127.0.0.1:59000/e2e-bucket/org-demo/site-demo/visit-e2e/71601bd6-fe84-4105-8426-752a7cd5fd57
+HTTP 403  <?xml version="1.0" encoding="UTF-8"?>
+<Error><Code>AccessDenied</Code><Message>Access Denied.</Message><Key>org-demo/site-demo/visit-e2e/71601bd6-fe84-4105-8426-752a7cd5fd57</Key><BucketName>e2e-bucket</BucketName><Resource>/e2e-bucket/org-demo/site-demo/visit-e2e/71601bd6-fe84-4105-8426-752a7cd5fd57</Resource><RequestId>18F29D8A908521EE</RequestId><HostId>dd9025bab4ad464b049177c95eb6ebf374d3b3fd1af9251148b658df7ac2e3e8</HostId></Error>
+== 9) 转写完成 → 保留期 → 清理任务 ==
+$ curl -sS -w 
+%{http_code} -X POST -H X-User-Id: user-uploader -H X-Org-Id: org-demo -H X-Site-Id: site-demo http://127.0.0.1:58123/api/sai/recordings/6381f84b-687d-4b9a-b821-1e23f8ba4384/transcribed
+HTTP 200  {"recording_id":"6381f84b-687d-4b9a-b821-1e23f8ba4384","status":"transcribed","retention_until":"2027-01-18T09:26:59.736207+00:00"}
+retention_until=2027-01-18T09:26:59.736207+00:00
+把该录音的保留期改到过去时间（模拟已到期）：UPDATE sai_recording SET retention_until = now() - interval '1 day'
+改后：status=transcribed retention_until=2026-12-18 09:26:59.932412+00:00（已早于当前时间，清理任务会选中它）
+--- 清理任务输出 ---
+
+2026-12-19 17:27:00,341 INFO sai.storage 对象存储桶 e2e-bucket 可用，已确认非公开读，服务端加密=AES256
+2026-12-19 17:27:00,354 INFO sai.cleanup 录音已按保留期删除 recording_id=6381f84b-687d-4b9a-b821-1e23f8ba4384 object_key=org-demo/site-demo/visit-e2e/71601bd6-fe84-4105-8426-752a7cd5fd57
+2026-12-19 17:27:00,354 INFO sai.cleanup 清理完成 scanned=1 deleted=1 already_gone=0 failed=0
+清理任务退出码 = 0
+sai_recording: status=deleted deleted_at=2026-12-19 09:27:00.341857+00:00
+cleanup_log: [('ok', None, datetime.datetime(2026, 12, 19, 9, 27, 0, 341857, tzinfo=zoneinfo.ZoneInfo(key='Etc/UTC')), 'org-demo/site-demo/visit-e2e/71601bd6-fe84-4105-8426-752a7cd5fd57')]
+对象已从存储服务删除（head_object: ClientError）
+== 10) 清理后预签名链接失效 ==
+$ curl -sS -w 
+%{http_code} http://127.0.0.1:59000/e2e-bucket/org-demo/site-demo/visit-e2e/71601bd6-fe84-4105-8426-752a7cd5fd57?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=***&X-Amz-Date=20261219T092659Z&X-Amz-Expires=600&X-Amz-SignedHeaders=host&X-Amz-Signature=***
+HTTP 404  <?xml version="1.0" encoding="UTF-8"?>
+<Error><Code>NoSuchKey</Code><Message>The specified key does not exist.</Message><Key>org-demo/site-demo/visit-e2e/71601bd6-fe84-4105-8426-752a7cd5fd57</Key><BucketName>e2e-bucket</BucketName><Resource>/e2e-bucket/org-demo/site-demo/visit-e2e/71601bd6-fe84-4105-8426-752a7cd5fd57</Resource><RequestId>18F29D8ABBA6754A</RequestId><HostId>dd9025bab4ad464b049177c95eb6ebf374d3b3fd1af9251148b658df7ac2e3e8</HostId></Error>
+HTTP 404（对象已删除）
+E2E_RESULT: PASS（加密对象落盘明文命中=0，对照=1）
+e2e_exit=0

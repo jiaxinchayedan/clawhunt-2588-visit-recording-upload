@@ -42,9 +42,18 @@ def main() -> int:
     with ctx.session_factory() as session:
         rows = session.scalars(select(SaiRecordingPart).where(SaiRecordingPart.upload_id == upload_id)).all()
         c.check(len(rows) == len(parts), f"分片登记行数={len(rows)}（期望 {len(parts)}，无重复登记）")
-        idx = session.execute(text("PRAGMA index_list('sai_recording_part')")).fetchall()
-        unique = [row for row in idx if row[2] == 1]
-        c.check(len(unique) >= 1, f"存在唯一索引: {[row[1] for row in unique]}")
+        if ctx.engine.dialect.name == "postgresql":
+            idx = session.execute(
+                text(
+                    "SELECT indexname FROM pg_indexes "
+                    "WHERE tablename = 'sai_recording_part' AND indexdef ILIKE '%UNIQUE%'"
+                )
+            ).fetchall()
+            unique = [row[0] for row in idx]
+        else:
+            idx = session.execute(text("PRAGMA index_list('sai_recording_part')")).fetchall()
+            unique = [row[1] for row in idx if row[2] == 1]
+        c.check(len(unique) >= 1, f"存在唯一索引: {unique}")
     return c.finish()
 
 

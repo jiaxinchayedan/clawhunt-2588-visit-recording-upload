@@ -1,0 +1,29 @@
+== 各步退出码 ==
+db_exit=0
+exit_upgrade=0
+exit_current=0
+pytest_exit=0
+pytest_exit=0
+checks_exit=0
+e2e_exit=0
+== pytest 结果 ==
+================== 43 passed, 7 skipped, 2 warnings in 2.06s ===================
+================== 48 passed, 2 skipped, 2 warnings in 5.59s ===================
+== 检查脚本 ==
+RESULT 01_check_env: PASS
+RESULT 02_check_magic_bytes: PASS
+RESULT 03_check_upload_fake_415: PASS
+RESULT 04_check_upload_mp3_202: PASS
+RESULT 05_check_chunk_resume: PASS
+RESULT 06_check_object_key_sse: PASS
+RESULT 07_check_presign_forbidden: PASS
+RESULT 08_check_presign_ttl: PASS
+RESULT 09_check_cleanup_due: PASS
+RESULT 10_check_cleanup_failure: PASS
+RESULT 11_check_openapi: PASS
+RESULT 12_check_presign_secret: PASS
+RESULT 13_check_s3_storage: PASS
+共 13 个检查脚本，失败 0 个：[]
+== 端到端 ==
+E2E_RESULT: PASS（加密对象落盘明文命中=0，对照=1）
+e2e_exit=0

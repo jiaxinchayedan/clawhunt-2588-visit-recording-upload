@@ -1,8 +1,9 @@
 == 06_check_object_key_sse ==
-object_key=org-demo/site-demo/visit-demo/16d50800-4e53-4122-b8d1-96216d04c432
+object_key=org-demo/site-demo/visit-demo/59a1a57a-56ae-457f-b417-51db19c69340
 PASS  对象键为 org/site/visit/uuid
 PASS  对象键不含人名或企业名
-object meta={'key': 'org-demo/site-demo/visit-demo/16d50800-4e53-4122-b8d1-96216d04c432', 'size_bytes': 80, 'sha256': '7133ded1567e5bde81f665bf1a7f5642fa357e3e042bcc00899e3ccbfa9f3314', 'sse': 'AES256', 'content_type': 'audio/wav', 'created_at': '2026-12-13T02:20:48.322757+00:00'}
-PASS  对象带服务端加密标记 sse=AES256（本地桩只写标记，不做真加密）
+PASS  存储服务回报对象加密方式 sse=AES256
+PASS  不带签名的直连请求 HTTP 403（桶非公开读）
 PASS  公开读桶被拒绝: 桶禁止公开读：SAI_STORAGE_PUBLIC_READ 必须为 false
+PASS  策略放开公开读的桶被拒绝: 桶 check-public-2356b341 的策略允许任何人读取对象，拒绝启动
 RESULT 06_check_object_key_sse: PASS

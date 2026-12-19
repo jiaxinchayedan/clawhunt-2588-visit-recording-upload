@@ -1,12 +1,14 @@
 == 01_check_env ==
-python=3.14.3 platform=Windows-2022Server-10.0.20348-SP0
+python=3.12.3 platform=Linux-6.8.0-106-generic-x86_64-with-glibc2.39
 PASS  Python 版本 >= 3.11
-PASS  fastapi 可用 version=0.139.2
-PASS  sqlalchemy 可用 version=2.0.49
-PASS  alembic 可用 version=1.18.4
-PASS  pydantic 可用 version=2.12.5
-PASS  httpx 可用 version=0.28.1
-PASS  pytest 可用 version=9.1.1
-INFO  boto3 未安装：本环境未安装，对象存储用本地目录桩
-INFO  psycopg 未安装：本环境未安装且 PostgreSQL 服务未运行，迁移未在 PG16 实跑
+PASS  fastapi 可用 version=0.168.3
+PASS  sqlalchemy 可用 version=2.1.10
+PASS  alembic 可用 version=1.20.1
+PASS  pydantic 可用 version=2.14.4
+PASS  httpx 可用 version=0.29.0
+PASS  pytest 可用 version=9.2.0
+PASS  boto3 可用 version=1.45.3
+PASS  psycopg 可用 version=3.3.10
+INFO  数据库后端=PostgreSQL driver=postgresql+psycopg
+INFO  对象存储后端=S3 兼容服务 http://127.0.0.1:59000
 RESULT 01_check_env: PASS

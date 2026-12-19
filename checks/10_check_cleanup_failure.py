@@ -4,9 +4,7 @@ from __future__ import annotations
 import sys
 import uuid
 
-from _harness import Check, days, new_workspace, run_cleanup_process, seed_recording
-
-from sqlalchemy import create_engine
+from _harness import Check, days, engine_for, new_workspace, run_cleanup_process, seed_recording
 
 
 def main() -> int:
@@ -26,7 +24,7 @@ def main() -> int:
     c.check("ERROR" in proc.stderr, "日志含 ERROR 级别")
     c.check(keys[1] in proc.stderr, f"ERROR 日志提及失败的 object_key={keys[1]}")
 
-    engine = create_engine(f"sqlite:///{(ws / 'sai.db').as_posix()}")
+    engine = engine_for(ws)
     with engine.connect() as conn:
         rows = conn.exec_driver_sql("SELECT id, status FROM sai_recording").fetchall()
         logs = conn.exec_driver_sql("SELECT object_key, result, error, deleted_at FROM cleanup_log").fetchall()

@@ -1,12 +1,15 @@
 == 08_check_presign_ttl ==
 PASS  user-uploader HTTP 200
-user-uploader expires_in=600 delta=600.00s
+user-uploader expires_in=600 delta=600.00s issued_by=storage
 PASS  user-uploader 过期时间差 600.00s 在 590–610 秒内
+PASS  user-uploader 链接签发方=storage（期望 storage）
 PASS  user-supervisor HTTP 200
-user-supervisor expires_in=600 delta=600.00s
+user-supervisor expires_in=600 delta=600.00s issued_by=storage
 PASS  user-supervisor 过期时间差 600.00s 在 590–610 秒内
+PASS  user-supervisor 链接签发方=storage（期望 storage）
 PASS  user-auditor HTTP 200
-user-auditor expires_in=600 delta=600.00s
+user-auditor expires_in=600 delta=600.00s issued_by=storage
 PASS  user-auditor 过期时间差 600.00s 在 590–610 秒内
+PASS  user-auditor 链接签发方=storage（期望 storage）
 PASS  预签名 URL 可取回对象
 RESULT 08_check_presign_ttl: PASS

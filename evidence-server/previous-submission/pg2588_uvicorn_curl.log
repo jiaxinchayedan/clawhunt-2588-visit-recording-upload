@@ -1,7 +1,7 @@
 == env (SAI_*) ==
 SAI_IAM_SUPERVISOR_MAP={"user-uploader":["user-supervisor"]}
 SAI_DATABASE_URL=postgresql+psycopg://postgres:***@127.0.0.1:55432/clawhunt_2588
-SAI_PRESIGN_SECRET=pg2588-evidence-secret
+SAI_PRESIGN_SECRET=***
 SAI_STORAGE_LOCAL_ROOT=/root/clawhunt-delivery/2588/var/storage
 == 准备测试音频 /tmp/pg2588_sample.wav ==
 exit_make_wav=0

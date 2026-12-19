@@ -1,10 +1,10 @@
-"""检查 01：运行环境与依赖版本（并声明本环境无法验证的部分）。"""
+"""检查 01：运行环境、依赖版本与本次使用的后端。"""
 from __future__ import annotations
 
 import platform
 import sys
 
-from _harness import Check
+from _harness import STORAGE_ENDPOINT, TEST_DATABASE_URL, USE_PG, USE_S3, Check
 
 
 def main() -> int:
@@ -20,16 +20,19 @@ def main() -> int:
         except Exception as exc:  # noqa: BLE001
             c.check(False, f"{name} 不可用: {exc!r}")
 
-    for name, why in (
-        ("boto3", "本环境未安装，对象存储用本地目录桩"),
-        ("psycopg", "本环境未安装且 PostgreSQL 服务未运行，迁移未在 PG16 实跑"),
-    ):
+    for name, required in (("boto3", USE_S3), ("psycopg", USE_PG)):
         try:
-            __import__(name)
-            c.note(f"INFO  {name} 已安装（{why}）")
-        except Exception:  # noqa: BLE001
-            c.note(f"INFO  {name} 未安装：{why}")
+            module = __import__(name)
+            c.check(True, f"{name} 可用 version={getattr(module, '__version__', '?')}")
+        except Exception as exc:  # noqa: BLE001
+            if required:
+                c.check(False, f"{name} 不可用（当前后端需要）: {exc!r}")
+            else:
+                c.note(f"INFO  {name} 未安装：当前后端不需要")
 
+    driver = TEST_DATABASE_URL.split("://")[0] if TEST_DATABASE_URL else "sqlite"
+    c.note(f"INFO  数据库后端={'PostgreSQL' if USE_PG else 'SQLite 文件'} driver={driver}")
+    c.note(f"INFO  对象存储后端={'S3 兼容服务 ' + STORAGE_ENDPOINT if USE_S3 else '本地目录桩'}")
     return c.finish()
 
 

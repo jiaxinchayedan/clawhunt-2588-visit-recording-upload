@@ -1,12 +1,17 @@
 """检查脚本公用脚手架。
 
 每个检查脚本都可独立运行：python checks/0X_check_xxx.py
-脚本只使用虚构数据；数据库用 SQLite 文件，对象存储用本地目录桩。
+脚本只使用虚构数据。
+
+数据库与对象存储默认用 SQLite 文件与本地目录桩。设置
+SAI_TEST_DATABASE_URL（PostgreSQL）与 SAI_TEST_STORAGE_ENDPOINT / _ACCESS_KEY / _SECRET_KEY
+之后，检查脚本改在 PostgreSQL（先 alembic upgrade head）与真实 S3 兼容服务上运行。
 """
 from __future__ import annotations
 
 import json
 import os
+import secrets
 import subprocess
 import sys
 import tempfile
@@ -30,6 +35,16 @@ AUDITOR = "user-auditor"
 STRANGER = "user-stranger"
 
 BUCKET = "check-bucket"
+
+TEST_DATABASE_URL = os.environ.get("SAI_TEST_DATABASE_URL", "").strip()
+USE_PG = TEST_DATABASE_URL.startswith("postgres")
+STORAGE_ENDPOINT = os.environ.get("SAI_TEST_STORAGE_ENDPOINT", "").strip()
+USE_S3 = bool(STORAGE_ENDPOINT)
+STORAGE_REGION = os.environ.get("SAI_TEST_STORAGE_REGION", "us-east-1")
+STORAGE_SSE = os.environ.get("SAI_TEST_STORAGE_SSE", "AES256")
+
+_PREPARED = False
+_STORAGE_READY = False
 
 
 def wav_bytes(payload: bytes = b"\x00" * 64) -> bytes:
@@ -59,45 +74,118 @@ def new_workspace(name: str) -> Path:
 
 
 def db_url(workspace: Path) -> str:
-    return f"sqlite:///{(workspace / 'sai.db').as_posix()}"
+    return TEST_DATABASE_URL if USE_PG else f"sqlite:///{(workspace / 'sai.db').as_posix()}"
 
 
-def build(workspace: Path) -> SimpleNamespace:
-    """构造应用：SQLite 文件库 + 本地私有桶桩 + IAM 四角色桩。"""
-    from fastapi.testclient import TestClient
+def engine_for(workspace: Path):
     from sqlalchemy import create_engine
 
+    return create_engine(db_url(workspace))
+
+
+def prepare_database(workspace: Path) -> None:
+    """PostgreSQL：alembic upgrade head 后清空三张业务表；SQLite：create_all。
+
+    每个检查进程只执行一次，保证检查之间互不干扰。
+    """
+    global _PREPARED
+    if _PREPARED:
+        return
+    from sqlalchemy import create_engine
+
+    from app.db import Base
+
+    if USE_PG:
+        env = dict(os.environ, SAI_DATABASE_URL=TEST_DATABASE_URL)
+        proc = subprocess.run(
+            [sys.executable, "-m", "alembic", "upgrade", "head"],
+            cwd=str(REPO),
+            env=env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(f"alembic upgrade head 失败（exit={proc.returncode}）：\n{proc.stdout}\n{proc.stderr}")
+        engine = create_engine(TEST_DATABASE_URL)
+        with engine.begin() as conn:
+            conn.exec_driver_sql("TRUNCATE TABLE cleanup_log, sai_recording_part, sai_recording")
+    else:
+        engine = create_engine(db_url(workspace))
+        Base.metadata.create_all(engine)
+    engine.dispose()
+    _PREPARED = True
+
+
+def s3_client():
+    import boto3
+    from botocore.config import Config
+
+    return boto3.client(
+        "s3",
+        endpoint_url=STORAGE_ENDPOINT,
+        aws_access_key_id=os.environ["SAI_TEST_STORAGE_ACCESS_KEY"],
+        aws_secret_access_key=os.environ["SAI_TEST_STORAGE_SECRET_KEY"],
+        region_name=STORAGE_REGION,
+        config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
+    )
+
+
+def prepare_storage() -> None:
+    """S3 模式：检查用的桶不存在就创建（每个检查进程只做一次）。"""
+    global _STORAGE_READY
+    if _STORAGE_READY or not USE_S3:
+        return
+    from botocore.exceptions import ClientError
+
+    client = s3_client()
+    try:
+        client.head_bucket(Bucket=BUCKET)
+    except ClientError as exc:
+        if exc.response.get("Error", {}).get("Code") in {"404", "NoSuchBucket"}:
+            client.create_bucket(Bucket=BUCKET)
+        else:
+            raise
+    _STORAGE_READY = True
+
+
+def make_settings(workspace: Path):
     from app.config import Settings
-    from app.db import Base, make_session_factory
-    from app.iam import StaticIAMStub, UserContext
-    from app.main import create_app
-    from app.storage import LocalPrivateBucket
 
-    engine = create_engine(db_url(workspace))
-    Base.metadata.create_all(engine)
-    session_factory = make_session_factory(engine)
-
-    settings = Settings(
+    return Settings(
         database_url=db_url(workspace),
-        storage_endpoint="",
-        storage_access_key="",
-        storage_secret_key="",
+        storage_endpoint=STORAGE_ENDPOINT,
+        storage_access_key=os.environ.get("SAI_TEST_STORAGE_ACCESS_KEY", "") if USE_S3 else "",
+        storage_secret_key=os.environ.get("SAI_TEST_STORAGE_SECRET_KEY", "") if USE_S3 else "",
         storage_bucket=BUCKET,
-        storage_region="cn-north-1",
-        storage_sse="AES256",
+        storage_region=STORAGE_REGION,
+        storage_sse=STORAGE_SSE,
         storage_local_root=str(workspace / "storage"),
         storage_public_read=False,
         retention_days=30,
-        presign_secret="check-presign-secret",
+        presign_secret=secrets.token_urlsafe(32),  # 检查内随机生成，不写死密钥
         presign_ttl_seconds=600,
         cleanup_log_path=str(workspace / "logs" / "cleanup.jsonl"),
     )
-    bucket = LocalPrivateBucket(
-        root=settings.storage_local_root,
-        bucket=settings.storage_bucket,
-        sse=settings.storage_sse,
-        public_read=False,
-    )
+
+
+def build(workspace: Path) -> SimpleNamespace:
+    """构造应用：数据库 + 桶（真实 S3 或本地桩）+ IAM 四角色桩。"""
+    from fastapi.testclient import TestClient
+    from sqlalchemy import create_engine
+
+    from app.db import make_session_factory
+    from app.iam import StaticIAMStub, UserContext
+    from app.main import create_app
+    from app.storage import build_bucket
+
+    prepare_database(workspace)
+    prepare_storage()
+    engine = create_engine(db_url(workspace))
+    session_factory = make_session_factory(engine)
+
+    settings = make_settings(workspace)
+    bucket = build_bucket(settings)
     iam = StaticIAMStub(
         {
             UPLOADER: UserContext(UPLOADER, ORG, SITE, frozenset({"sales"})),
@@ -128,6 +216,15 @@ def auth(user_id: str) -> dict[str, str]:
     return {"X-User-Id": user_id}
 
 
+def fetch_presigned(client, url: str):
+    """取回预签名链接：相对路径走 TestClient；存储服务签发的绝对 URL 直连存储服务。"""
+    if url.startswith("http://") or url.startswith("https://"):
+        import httpx
+
+        return httpx.get(url, timeout=30)
+    return client.get(url)
+
+
 def post_chunk(client, *, data: bytes, filename: str, chunk_index: int, total_chunks: int,
                duration_sec: int = 120, upload_id: str | None = None, user_id: str = UPLOADER,
                visit_id: str = VISIT):
@@ -149,14 +246,13 @@ def post_chunk(client, *, data: bytes, filename: str, chunk_index: int, total_ch
 def seed_recording(workspace: Path, *, object_key: str, retention_until: datetime,
                    status: str = "transcribed", with_object: bool = True) -> str:
     """直接写库造一条录音（用于清理任务检查）。"""
-    from sqlalchemy import create_engine
-
-    from app.db import Base, make_session_factory
+    from app.db import make_session_factory
     from app.models import RecordingStatus, SaiRecording
-    from app.storage import LocalPrivateBucket
+    from app.storage import build_bucket
 
-    engine = create_engine(db_url(workspace))
-    Base.metadata.create_all(engine)
+    prepare_database(workspace)
+    prepare_storage()
+    engine = engine_for(workspace)
     session_factory = make_session_factory(engine)
     now = datetime.now(timezone.utc)
     rec_id = str(uuid.uuid4())
@@ -183,8 +279,7 @@ def seed_recording(workspace: Path, *, object_key: str, retention_until: datetim
         )
         session.commit()
     if with_object:
-        bucket = LocalPrivateBucket(root=workspace / "storage", bucket=BUCKET, sse="AES256", public_read=False)
-        bucket.put(object_key, wav_bytes())
+        build_bucket(make_settings(workspace)).put(object_key, wav_bytes())
     engine.dispose()
     return rec_id
 
@@ -192,20 +287,26 @@ def seed_recording(workspace: Path, *, object_key: str, retention_until: datetim
 RUNNER_TEMPLATE = '''import sys
 sys.path.insert(0, r"__REPO__")
 from app.tasks import cleanup as c
-from app.storage import ClientError, LocalPrivateBucket
+from app.storage import ClientError, build_bucket
 
 FAIL_ON_CALL = __FAIL_ON__
+INNER = build_bucket(c.load_settings())
 
-class Bucket(LocalPrivateBucket):
+
+class Bucket:
     calls = 0
+
+    def __getattr__(self, name):
+        return getattr(INNER, name)
 
     def delete(self, key):
         Bucket.calls += 1
         if FAIL_ON_CALL is not None and Bucket.calls == FAIL_ON_CALL:
             raise ClientError({"Error": {"Code": "AccessDenied", "Message": "injected delete failure"}}, "DeleteObject")
-        return super().delete(key)
+        return INNER.delete(key)
 
-c.LocalPrivateBucket = Bucket
+
+c.build_bucket = lambda settings: Bucket()
 sys.exit(c.main([]))
 '''
 
@@ -221,10 +322,15 @@ def run_cleanup_process(workspace: Path, *, fail_on_call: int | None = None):
     env.update(
         {
             "SAI_DATABASE_URL": db_url(workspace),
+            "SAI_STORAGE_ENDPOINT": STORAGE_ENDPOINT,
+            "SAI_STORAGE_ACCESS_KEY": os.environ.get("SAI_TEST_STORAGE_ACCESS_KEY", "") if USE_S3 else "",
+            "SAI_STORAGE_SECRET_KEY": os.environ.get("SAI_TEST_STORAGE_SECRET_KEY", "") if USE_S3 else "",
             "SAI_STORAGE_LOCAL_ROOT": str(workspace / "storage"),
             "SAI_STORAGE_BUCKET": BUCKET,
+            "SAI_STORAGE_REGION": STORAGE_REGION,
+            "SAI_STORAGE_SSE": STORAGE_SSE,
             "SAI_CLEANUP_LOG_PATH": str(workspace / "logs" / "cleanup.jsonl"),
-            "SAI_PRESIGN_SECRET": "check-presign-secret",
+            "SAI_PRESIGN_SECRET": secrets.token_urlsafe(32),
             "PYTHONIOENCODING": "utf-8",
         }
     )

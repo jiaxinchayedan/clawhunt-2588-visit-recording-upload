@@ -1,0 +1,23 @@
+== 13_check_s3_storage ==
+endpoint=http://127.0.0.1:59000 bucket=check-bucket sse=AES256
+PASS  首片 HTTP 200（未到齐）
+PASS  重发首片被识别为重传
+PASS  末片 HTTP 202
+PASS  合并后 sha256 与上传内容一致
+PASS  存储服务回报对象加密方式 sse=AES256
+PASS  上传人请求下载链接 HTTP 200
+PASS  issued_by=storage
+PASS  有效期 expires_in=600 X-Amz-Expires=['600']
+PASS  链接指向存储服务并带签名
+PASS  凭预签名链接取回对象 HTTP 200，字节一致=True
+PASS  篡改签名后 HTTP 403
+PASS  1 秒有效期的链接：立即取 HTTP 200，2.5 秒后 HTTP 403
+PASS  不带签名的直连请求 HTTP 403
+--- 清理任务子进程 stderr ---
+2026-12-19 17:03:31,181 INFO sai.cleanup 录音已按保留期删除 recording_id=7b3646cf-2341-4f97-8b6b-dc3f57ebe295 object_key=org-demo/site-demo/visit-demo/09102c30-4062-40af-b85f-33bd3711b030
+2026-12-19 17:03:31,181 INFO sai.cleanup 清理完成 scanned=1 deleted=1 already_gone=0 failed=0
+PASS  清理任务退出码 = 0（期望 0）
+PASS  清理后 status=deleted
+PASS  cleanup_log 行数=1 result=['ok']
+PASS  对象已从存储服务删除
+RESULT 13_check_s3_storage: PASS

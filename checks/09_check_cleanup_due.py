@@ -4,9 +4,7 @@ from __future__ import annotations
 import sys
 import uuid
 
-from _harness import Check, days, new_workspace, run_cleanup_process, seed_recording
-
-from sqlalchemy import create_engine
+from _harness import Check, days, engine_for, new_workspace, run_cleanup_process, seed_recording
 
 from app.models import RecordingStatus
 
@@ -29,7 +27,7 @@ def main() -> int:
     c.note(proc.stderr.strip())
     c.check(proc.returncode == 0, f"进程退出码 = {proc.returncode}（期望 0）")
 
-    engine = create_engine(f"sqlite:///{(ws / 'sai.db').as_posix()}")
+    engine = engine_for(ws)
     with engine.connect() as conn:
         rows = conn.exec_driver_sql("SELECT id, status FROM sai_recording").fetchall()
         logs = conn.exec_driver_sql("SELECT result, error, deleted_at, object_key FROM cleanup_log").fetchall()

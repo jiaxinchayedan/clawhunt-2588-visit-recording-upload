@@ -1,0 +1,46 @@
+== 环境 ==
+SAI_DATABASE_URL=postgresql+psycopg://postgres:***@127.0.0.1:55432/clawhunt_2588_fix
+== PostgreSQL 版本 ==
+PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+== 重建空库 ==
+DROP DATABASE
+CREATE DATABASE
+== alembic upgrade head（INFO 日志）==
+INFO [alembic.runtime.plugins] setup plugin alembic.autogenerate.schemas
+INFO [alembic.runtime.plugins] setup plugin alembic.autogenerate.tables
+INFO [alembic.runtime.plugins] setup plugin alembic.autogenerate.types
+INFO [alembic.runtime.plugins] setup plugin alembic.autogenerate.constraints
+INFO [alembic.runtime.plugins] setup plugin alembic.autogenerate.defaults
+INFO [alembic.runtime.plugins] setup plugin alembic.autogenerate.comments
+INFO [alembic.runtime.plugins] setup plugin alembic.ext.checkconstraint_byname
+INFO [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO [alembic.runtime.migration] Will assume transactional DDL.
+INFO [alembic.runtime.migration] Running upgrade  -> 0001_sai_recording, 创建 sai_recording 表
+INFO [alembic.runtime.migration] Running upgrade 0001_sai_recording -> 0002_contract_fields, 补齐合同字段：uploader_id / supervisor_id、六态、sai_recording_part、cleanup_log
+exit_upgrade=0
+== alembic current ==
+0002_contract_fields (head)
+exit_current=0
+== alembic history ==
+0001_sai_recording -> 0002_contract_fields (head), 补齐合同字段：uploader_id / supervisor_id、六态、sai_recording_part、cleanup_log
+<base> -> 0001_sai_recording, 创建 sai_recording 表
+== 表与枚举 ==
+               List of relations
+ Schema |        Name        | Type  |  Owner   
+--------+--------------------+-------+----------
+ public | alembic_version    | table | postgres
+ public | cleanup_log        | table | postgres
+ public | sai_recording      | table | postgres
+ public | sai_recording_part | table | postgres
+(4 rows)
+
+             List of data types
+ Schema |         Name         | Description 
+--------+----------------------+-------------
+ public | sai_recording_status | 
+(1 row)
+
+== 分片唯一索引 ==
+sai_recording_part_pkey | CREATE UNIQUE INDEX sai_recording_part_pkey ON public.sai_recording_part USING btree (id)
+uq_sai_recording_part_upload_part | CREATE UNIQUE INDEX uq_sai_recording_part_upload_part ON public.sai_recording_part USING btree (upload_id, part_no)
+ix_sai_recording_part_recording | CREATE INDEX ix_sai_recording_part_recording ON public.sai_recording_part USING btree (recording_id)

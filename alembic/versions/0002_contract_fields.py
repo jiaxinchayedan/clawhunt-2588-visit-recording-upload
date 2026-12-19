@@ -4,8 +4,8 @@ Revision ID: 0002_contract_fields
 Revises: 0001_sai_recording
 Create Date: 2026-12-13
 
-目标数据库：PostgreSQL 16。注意：本迁移**未在 PostgreSQL 16 上实跑**，
-编写环境没有 PostgreSQL 服务（详见 README「证据与限制」）。
+目标数据库：PostgreSQL 16。已在 PostgreSQL 16.16 的空库上实跑
+（见 evidence-server/01_pg16_alembic_upgrade_head.log）。
 """
 from __future__ import annotations
 

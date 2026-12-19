@@ -8,7 +8,7 @@ from app.config import Settings, load_settings
 from app.db import Base, make_session_factory
 from app.iam import HeaderIAMStub
 from app.routers import recordings
-from app.storage import LocalPrivateBucket, PrivateBucket
+from app.storage import PrivateBucket, build_bucket
 from app.upload_sessions import UploadSessionStore
 
 
@@ -19,13 +19,8 @@ def create_app(
     session_factory=None,
 ) -> FastAPI:
     settings = settings or load_settings()
-    # 对接点：生产环境把 LocalPrivateBucket 换成客户自有云账号下的私有桶实现
-    bucket = bucket or LocalPrivateBucket(
-        root=settings.storage_local_root,
-        bucket=settings.storage_bucket,
-        sse=settings.storage_sse,
-        public_read=settings.storage_public_read,
-    )
+    # 配了 SAI_STORAGE_ENDPOINT 就连客户自有云账号下的私有桶（S3 兼容），否则用本地桩
+    bucket = bucket or build_bucket(settings)
     if session_factory is None:
         engine = create_engine(settings.database_url)
         Base.metadata.create_all(engine)

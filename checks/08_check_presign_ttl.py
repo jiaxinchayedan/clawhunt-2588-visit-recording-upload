@@ -4,7 +4,19 @@ from __future__ import annotations
 import sys
 from datetime import datetime, timezone
 
-from _harness import AUDITOR, SUPERVISOR, UPLOADER, Check, auth, build, new_workspace, post_chunk, wav_bytes
+from _harness import (
+    AUDITOR,
+    SUPERVISOR,
+    UPLOADER,
+    USE_S3,
+    Check,
+    auth,
+    build,
+    fetch_presigned,
+    new_workspace,
+    post_chunk,
+    wav_bytes,
+)
 
 
 def main() -> int:
@@ -19,11 +31,13 @@ def main() -> int:
         c.check(resp.status_code == 200, f"{user_id} HTTP {resp.status_code}")
         body = resp.json()
         delta = (datetime.fromisoformat(body["expires_at"]) - datetime.now(timezone.utc)).total_seconds()
-        c.note(f"{user_id} expires_in={body['expires_in']} delta={delta:.2f}s")
+        expected_issuer = "storage" if USE_S3 else "api"
+        c.note(f"{user_id} expires_in={body['expires_in']} delta={delta:.2f}s issued_by={body['issued_by']}")
         c.check(590 <= delta <= 610, f"{user_id} 过期时间差 {delta:.2f}s 在 590–610 秒内")
+        c.check(body["issued_by"] == expected_issuer, f"{user_id} 链接签发方={body['issued_by']}（期望 {expected_issuer}）")
 
     url = ctx.client.get(f"/api/sai/recordings/{rec_id}/download-url", headers=auth(UPLOADER)).json()["url"]
-    data = ctx.client.get(url)
+    data = fetch_presigned(ctx.client, url)
     c.check(data.status_code == 200 and data.content == wav_bytes(), "预签名 URL 可取回对象")
     return c.finish()
 

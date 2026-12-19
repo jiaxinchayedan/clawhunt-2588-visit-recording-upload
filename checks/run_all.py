@@ -1,4 +1,4 @@
-"""依次运行全部 11 个检查脚本，汇总结果。"""
+"""依次运行全部 13 个检查脚本，汇总结果。"""
 from __future__ import annotations
 
 import subprocess

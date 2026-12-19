@@ -3,18 +3,18 @@ from __future__ import annotations
 
 import json
 import logging
+import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 
-from app.db import Base
 from app.models import CleanupLog, RecordingStatus, SaiRecording
-from app.storage import LocalPrivateBucket, StorageError
+from app.storage import StorageError
 from app.tasks import cleanup as cleanup_module
 from app.tasks.cleanup import run_cleanup
-from tests.conftest import ORG, SITE, UPLOADER, VISIT, past, seed_recording
+from tests.conftest import DeleteFailureBucket, past, seed_recording
 
 
 def _read_log(path: str) -> list[dict]:
@@ -140,61 +140,33 @@ def test_delete_failure_alerts_and_keeps_status(session_factory, bucket, setting
         assert rows[0].deleted_at is None
 
 
-def test_delete_failure_raises_non_zero_exit(tmp_path, monkeypatch, caplog):
-    """验收标准 3：模拟对象存储删除失败时产生告警日志，任务退出码非零。"""
-    db_path = tmp_path / "sai.db"
-    db_url = f"sqlite:///{db_path.as_posix()}"
+def test_delete_failure_raises_non_zero_exit(session_factory, bucket, db_url, storage_env, monkeypatch, caplog):
+    """验收标准 3：模拟对象存储删除失败时产生告警日志，任务退出码非零。
+
+    走任务入口 `python -m app.tasks.cleanup` 的同一条路径（自己读环境变量建引擎与桶）。
+    """
+    key = "org-1/site-1/visit-1/fail"
+    rec_id = seed_recording(session_factory, bucket, object_key=key, retention_until=past(1))
+
     monkeypatch.setenv("SAI_DATABASE_URL", db_url)
-    monkeypatch.setenv("SAI_STORAGE_LOCAL_ROOT", str(tmp_path / "storage"))
-    monkeypatch.setenv("SAI_STORAGE_BUCKET", "test-bucket")
-    monkeypatch.setenv("SAI_CLEANUP_LOG_PATH", str(tmp_path / "logs" / "cleanup.jsonl"))
-    monkeypatch.setenv("SAI_PRESIGN_SECRET", "test-secret")
+    monkeypatch.setenv("SAI_PRESIGN_SECRET", secrets.token_urlsafe(32))
+    for name, value in storage_env.items():
+        monkeypatch.setenv(name, value)
 
-    engine = create_engine(db_url)
-    Base.metadata.create_all(engine)
-    now = datetime.now(timezone.utc)
-    with engine.begin() as conn:
-        conn.exec_driver_sql(
-            "INSERT INTO sai_recording (id, org_id, site_id, visit_id, object_key, duration_sec,"
-            " size_bytes, format, sha256, status, retention_until, uploader_id, created_at, created_by, updated_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                str(uuid.uuid4()),
-                ORG,
-                SITE,
-                VISIT,
-                "org-1/site-1/visit-1/fail",
-                120,
-                10,
-                "wav",
-                "0" * 64,
-                RecordingStatus.transcribed.value,
-                (now - timedelta(days=1)).isoformat(),
-                UPLOADER,
-                now.isoformat(),
-                UPLOADER,
-                now.isoformat(),
-            ),
-        )
-    engine.dispose()
-
-    class FailingBucket(LocalPrivateBucket):
-        def delete(self, key: str) -> None:
-            raise StorageError("模拟对象存储删除失败")
-
-    monkeypatch.setattr(cleanup_module, "LocalPrivateBucket", FailingBucket)
+    failing = DeleteFailureBucket(bucket, fail_on_call=1)
+    monkeypatch.setattr(cleanup_module, "build_bucket", lambda settings: failing)
 
     with caplog.at_level(logging.ERROR, logger="sai.cleanup"):
         exit_code = cleanup_module.main([])
 
     assert exit_code != 0
     assert "ALERT" in caplog.text
-    assert "org-1/site-1/visit-1/fail" in caplog.text
-    entries = _read_log(str(tmp_path / "logs" / "cleanup.jsonl"))
+    assert key in caplog.text
+    entries = _read_log(storage_env["SAI_CLEANUP_LOG_PATH"])
     assert any(e["action"] == "delete_failed" for e in entries)
 
-    engine = create_engine(db_url)
-    with engine.connect() as conn:
-        row = conn.exec_driver_sql("SELECT status FROM sai_recording").fetchone()
-    engine.dispose()
-    assert row[0] != RecordingStatus.deleted.value
+    with session_factory() as session:
+        rec = session.get(SaiRecording, uuid.UUID(rec_id))
+        assert rec.status is not RecordingStatus.deleted
+        rows = session.scalars(select(CleanupLog)).all()
+        assert len(rows) == 1 and rows[0].result == "failed" and rows[0].error

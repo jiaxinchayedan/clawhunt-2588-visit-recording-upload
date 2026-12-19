@@ -1,16 +1,16 @@
 == 09_check_cleanup_due ==
-due=['316f95b7', '719e3713', '9feb12ef'] kept=['68bbc707', '7b121661']
+due=['baa736b8', '180111d3', '2bd2f52a'] kept=['5eec9108', 'a7280f73']
 --- 子进程 stderr ---
-2026-12-13 10:20:54,094 INFO sai.cleanup 录音已按保留期删除 recording_id=9feb12ef-e674-4e0d-ad82-dd6036559976 object_key=org-demo/site-demo/visit-demo/due-2
-2026-12-13 10:20:54,104 INFO sai.cleanup 录音已按保留期删除 recording_id=719e3713-d756-4bf6-8393-cbc417a29f20 object_key=org-demo/site-demo/visit-demo/due-1
-2026-12-13 10:20:54,113 INFO sai.cleanup 录音已按保留期删除 recording_id=316f95b7-e428-4f64-95fb-94392e164fc3 object_key=org-demo/site-demo/visit-demo/due-0
-2026-12-13 10:20:54,115 INFO sai.cleanup 清理完成 scanned=3 deleted=3 already_gone=0 failed=0
+2026-12-19 17:03:23,497 INFO sai.cleanup 录音已按保留期删除 recording_id=2bd2f52a-2595-4f20-9f47-d50d275d101d object_key=org-demo/site-demo/visit-demo/due-2
+2026-12-19 17:03:23,502 INFO sai.cleanup 录音已按保留期删除 recording_id=180111d3-9c8c-4749-8280-41433e2f1772 object_key=org-demo/site-demo/visit-demo/due-1
+2026-12-19 17:03:23,507 INFO sai.cleanup 录音已按保留期删除 recording_id=baa736b8-bc7f-4899-8a3e-3a720cb9c26d object_key=org-demo/site-demo/visit-demo/due-0
+2026-12-19 17:03:23,507 INFO sai.cleanup 清理完成 scanned=3 deleted=3 already_gone=0 failed=0
 PASS  进程退出码 = 0（期望 0）
-PASS  到期 316f95b7 status=deleted
-PASS  到期 719e3713 status=deleted
-PASS  到期 9feb12ef status=deleted
-PASS  未到期 68bbc707 status=transcribed
-PASS  未到期 7b121661 status=transcribed
+PASS  到期 baa736b8 status=deleted
+PASS  到期 180111d3 status=deleted
+PASS  到期 2bd2f52a status=deleted
+PASS  未到期 5eec9108 status=transcribed
+PASS  未到期 a7280f73 status=transcribed
 PASS  cleanup_log 新增 3 条（期望 3）
 PASS  result 全部为 ok: ['ok', 'ok', 'ok']
 PASS  ok 记录 error 为空

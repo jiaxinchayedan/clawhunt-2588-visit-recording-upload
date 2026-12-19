@@ -23,7 +23,7 @@ from app.clock import now_utc
 from app.config import Settings, load_settings
 from app.db import Base, make_session_factory
 from app.models import CleanupLog, RecordingStatus, SaiRecording
-from app.storage import LocalPrivateBucket, ObjectNotFound, PrivateBucket
+from app.storage import ObjectNotFound, PrivateBucket, build_bucket
 
 logger = logging.getLogger("sai.cleanup")
 
@@ -143,12 +143,7 @@ def main(argv: list[str] | None = None) -> int:
     engine = create_engine(settings.database_url)
     Base.metadata.create_all(engine)
     session_factory: sessionmaker[Session] = make_session_factory(engine)
-    bucket: PrivateBucket = LocalPrivateBucket(
-        root=settings.storage_local_root,
-        bucket=settings.storage_bucket,
-        sse=settings.storage_sse,
-        public_read=settings.storage_public_read,
-    )
+    bucket: PrivateBucket = build_bucket(settings)
     with session_factory() as session:
         result = run_cleanup(session, bucket, now=now_utc(), log_path=settings.cleanup_log_path)
     logger.info(

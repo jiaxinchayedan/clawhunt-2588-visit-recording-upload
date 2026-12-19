@@ -1,0 +1,50 @@
+== S3 兼容服务 ==
+sai2588-silo pgsty/silo:RELEASE.2026-12-16T00-00-00Z Up About a minute 127.0.0.1:59000->9000/tcp, 127.0.0.1:59001->9001/tcp
+image_id=sha256:ce71b1317bd347c8a407aa8e0f00a518d44f2fd8b385dbde1c069fd08ba8e65f created=2026-12-15T23:13:07.830896691Z
+cmd=["server","/data","--console-address",":9001"]
+--- 启动日志 ---
+INFO: Formatting 1st pool, 1 set(s), 1 drives per set.
+INFO: WARNING: Host local has more than 0 drives of set. A host failure will result in data becoming unavailable.
+Silo Object Storage Server
+Copyright: 2015-2025 MinIO, Inc.
+Modifications: Copyright 2025-2026 PGSTY
+License: GNU AGPLv3 - https://www.gnu.org/licenses/agpl-3.0.html
+Version: RELEASE.2026-12-16T00-00-00Z (go1.27.5 linux/amd64)
+
+API: http://172.17.0.10:9000  http://127.0.0.1:9000 
+WebUI: http://172.17.0.10:9001 http://127.0.0.1:9001  
+
+Docs: https://silo.pgsty.com/docs/
+INFO: Exiting on signal: TERMINATED
+Silo Object Storage Server
+Copyright: 2015-2025 MinIO, Inc.
+Modifications: Copyright 2025-2026 PGSTY
+License: GNU AGPLv3 - https://www.gnu.org/licenses/agpl-3.0.html
+Version: RELEASE.2026-12-16T00-00-00Z (go1.27.5 linux/amd64)
+
+API: http://172.17.0.10:9000  http://127.0.0.1:9000 
+WebUI: http://172.17.0.10:9001 http://127.0.0.1:9001  
+
+Docs: https://silo.pgsty.com/docs/
+== 上游 MinIO 发行渠道实测（2026-12-19）==
+--- dl.min.io 社区二进制 ---
+HTTP 410
+410 Gone
+
+The open-source MinIO Server, MinIO Client (mc) and MinIO KES projects are
+archived and no longer maintained. MinIO does not provide product support,
+security updates, or security advisories for them, and does not accept or
+process vulnerability reports concerning them.
+
+These files are no longer served from this site. This applies to all
+community releases and to all hotfix builds for them.
+
+--- 本机 docker pull minio/minio:latest ---
+Error response from daemon: Get "https://registry-1.docker.io/v2/": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+--- 本机 docker pull quay.io/minio/minio:latest ---
+Error response from daemon: unauthorized: access to the requested resource is not authorized
+--- 本机到 hub.docker.com 的连通性 ---
+HTTP 000
+== 说明 ==
+MINIO_KMS_SECRET_KEY 设为静态主密钥（仅本机验证 SSE-S3 用，值已隐去）
+服务只监听 127.0.0.1:59000 / 59001

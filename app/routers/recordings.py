@@ -21,7 +21,7 @@ from app.deps import get_bucket, get_current_user, get_db, get_iam, get_sessions
 from app.iam import IAMClient, UserContext, can_download
 from app.models import RecordingStatus, SaiRecording, SaiRecordingPart
 from app.presign import PresignError, PresignExpired, issue, verify
-from app.storage import ObjectNotFound, PrivateBucket
+from app.storage import ObjectNotFound, PresignUnsupported, PrivateBucket
 from app.upload_sessions import UploadSessionStore
 
 router = APIRouter(prefix="/api/sai", tags=["sai-recordings"])
@@ -348,29 +348,38 @@ def create_download_url(
     user: UserContext = Depends(get_current_user),
     iam: IAMClient = Depends(get_iam),
     settings: Settings = Depends(get_settings),
+    bucket: PrivateBucket = Depends(get_bucket),
     db: Session = Depends(get_db),
 ):
     """发放 10 分钟有效的预签名下载链接；仅上传人、其主管与审计角色。
 
-    无权访问时返回 403，且**不生成任何预签名 URL**。
+    链接由对象存储服务签发（issued_by=storage）；本地桩不签发存储链接时退回接口内
+    HMAC 令牌（issued_by=api，仅测试与本地开发）。无权访问时返回 403，且**不生成任何
+    预签名 URL**。
     """
     rec = _get_recording(db, recording_id)
     if not can_download(user, recording=rec, iam=iam):
         raise HTTPException(status_code=403, detail="无权下载该录音")
     if rec.status not in DOWNLOADABLE:
         raise HTTPException(status_code=409, detail=f"当前状态 {rec.status.value} 不可下载")
-    token, expires_at = issue(
-        settings.presign_secret,
-        recording_id=str(rec.id),
-        object_key=rec.object_key,
-        user_id=user.user_id,
-        ttl_seconds=settings.presign_ttl_seconds,
-    )
+    try:
+        link = bucket.presign_get(rec.object_key, ttl_seconds=settings.presign_ttl_seconds)
+        url, expires_at, issued_by = link.url, link.expires_at, link.issued_by
+    except PresignUnsupported:
+        token, expires_at = issue(
+            settings.presign_secret,
+            recording_id=str(rec.id),
+            object_key=rec.object_key,
+            user_id=user.user_id,
+            ttl_seconds=settings.presign_ttl_seconds,
+        )
+        url, issued_by = f"/api/sai/recordings/{rec.id}/download?token={token}", "api"
     return {
         "recording_id": str(rec.id),
-        "url": f"/api/sai/recordings/{rec.id}/download?token={token}",
+        "url": url,
         "expires_at": expires_at.isoformat(),
         "expires_in": settings.presign_ttl_seconds,
+        "issued_by": issued_by,
     }
 
 

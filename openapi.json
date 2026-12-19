@@ -263,7 +263,7 @@
           "sai-recordings"
         ],
         "summary": "Create Download Url",
-        "description": "发放 10 分钟有效的预签名下载链接；仅上传人、其主管与审计角色。\n\n无权访问时返回 403，且**不生成任何预签名 URL**。",
+        "description": "发放 10 分钟有效的预签名下载链接；仅上传人、其主管与审计角色。\n\n链接由对象存储服务签发（issued_by=storage）；本地桩不签发存储链接时退回接口内\nHMAC 令牌（issued_by=api，仅测试与本地开发）。无权访问时返回 403，且**不生成任何\n预签名 URL**。",
         "operationId": "create_download_url_api_sai_recordings__recording_id__download_url_get",
         "parameters": [
           {
